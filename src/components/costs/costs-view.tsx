@@ -23,7 +23,7 @@ import {
   type VendorOption,
 } from "@/components/costs/cost-entry-form";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { toCsv, downloadCsv } from "@/lib/csv";
+import { downloadXlsx } from "@/lib/xlsx";
 import type { CostEntryDto } from "@/lib/costs";
 
 interface CostsViewProps {
@@ -57,18 +57,17 @@ function CostsView({ entries, categories, vendors, exportFilters }: CostsViewPro
     setFormOpen(true);
   }
 
-  function exportCsv() {
-    const csv = toCsv(entries, [
+  function exportXlsx() {
+    void downloadXlsx(`cost-entries-${new Date().toISOString().slice(0, 10)}.xlsx`, "Cost entries", entries, [
       { header: "Date", accessor: (e) => formatDate(e.date) },
       { header: "Category", accessor: (e) => e.categoryName },
       { header: "Type", accessor: (e) => (e.categoryType === "FIXED" ? "Fixed" : "Direct") },
       { header: "Vendor", accessor: (e) => e.vendorName },
       { header: "Invoice #", accessor: (e) => e.invoiceNumber },
       { header: "Currency", accessor: (e) => e.currency },
-      { header: "Amount", accessor: (e) => e.amount.toFixed(2) },
+      { header: "Amount", accessor: (e) => e.amount, numFmt: "#,##0.00" },
       { header: "Notes", accessor: (e) => e.notes },
     ]);
-    downloadCsv(`cost-entries-${new Date().toISOString().slice(0, 10)}.csv`, csv);
   }
 
   function exportUrl(kind: "pdf" | "xlsx", type: "FIXED" | "DIRECT") {
@@ -115,8 +114,8 @@ function CostsView({ entries, categories, vendors, exportFilters }: CostsViewPro
   return (
     <div>
       <div className="mb-3 flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={exportCsv} disabled={entries.length === 0}>
-          <Download /> Export CSV
+        <Button variant="outline" size="sm" onClick={exportXlsx} disabled={entries.length === 0}>
+          <Download /> Export XLSX
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
