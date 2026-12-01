@@ -43,7 +43,7 @@ export async function loadMonthlySummaryReport(params: ParamSource): Promise<Mon
   );
 
   const grids = await Promise.all(
-    currenciesFor(currencyMode).map((currency) => getMonthlySummaryGrid(range, { currency, vendorId }))
+    currenciesFor(currencyMode).map((currency) => getMonthlySummaryGrid(range, { currency, vendorId, excludeArchivedCategories: true }))
   );
 
   const exportQuery = new URLSearchParams({

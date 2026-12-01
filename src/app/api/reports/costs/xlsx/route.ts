@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const to = toParam ? new Date(new Date(toParam).getTime() + 86400000) : undefined;
 
   const [entries, aircraft, vendor] = await Promise.all([
-    getCostEntries({ from, to, type, vendorId }),
+    getCostEntries({ from, to, type, vendorId, excludeArchivedCategories: true }),
     getPrimaryAircraft(),
     vendorId ? prisma.vendor.findUnique({ where: { id: vendorId } }) : Promise.resolve(null),
   ]);
