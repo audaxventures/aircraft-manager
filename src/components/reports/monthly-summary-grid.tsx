@@ -69,7 +69,7 @@ function MonthlySummaryGrid({ grid, title, description, icon: Icon }: MonthlySum
             const m = metrics(row);
             return (
               <tr key={row.monthIndex} className="border-b last:border-0 hover:bg-secondary/40">
-                <td className="sticky left-0 z-10 bg-card px-3 py-2 font-medium">{row.monthLabel}</td>
+                <td className="sticky left-0 z-10 whitespace-nowrap bg-card px-3 py-2 font-medium">{row.monthLabel}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatNumber(row.hours)}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatNumber(row.miles)}</td>
                 {fixedCategories.map((c) => (

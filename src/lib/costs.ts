@@ -152,6 +152,7 @@ export async function getCostPerMetrics(range?: { start: Date; end: Date }, vend
 }
 
 export interface MonthlyGridRow {
+  /** Sequential bucket index within the grid (0-based); -1 for the total row. */
   monthIndex: number;
   monthLabel: string;
   hours: number;
@@ -171,17 +172,31 @@ export interface MonthlyGrid {
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** Half-open UTC range [start, end). */
+export interface DateRange {
+  start: Date;
+  end: Date;
+}
+
+/**
+ * Monthly cost/flying grid. Accepts either a calendar year or an arbitrary
+ * date range; a range is bucketed into calendar months, and entries/legs are
+ * only counted when they fall inside the range (so a mid-month start or end
+ * yields a partial month).
+ */
 export async function getMonthlySummaryGrid(
-  year: number,
+  yearOrRange: number | DateRange,
   options: { currency?: Currency; vendorId?: string } = {}
 ): Promise<MonthlyGrid> {
   const currency = options.currency ?? "CAD";
+  const { start, end } =
+    typeof yearOrRange === "number"
+      ? { start: new Date(Date.UTC(yearOrRange, 0, 1)), end: new Date(Date.UTC(yearOrRange + 1, 0, 1)) }
+      : yearOrRange;
+
   const categories = await prisma.costCategory.findMany({
     orderBy: [{ type: "asc" }, { sortOrder: "asc" }],
   });
-
-  const start = new Date(Date.UTC(year, 0, 1));
-  const end = new Date(Date.UTC(year + 1, 0, 1));
 
   const [entries, legs] = await Promise.all([
     prisma.costEntry.findMany({
@@ -202,32 +217,48 @@ export async function getMonthlySummaryGrid(
     }),
   ]);
 
-  const rows: MonthlyGridRow[] = MONTH_LABELS.map((label, i) => ({
-    monthIndex: i,
-    monthLabel: label,
-    hours: 0,
-    miles: 0,
-    byCategory: Object.fromEntries(categories.map((c) => [c.id, 0])),
-    fixedTotal: 0,
-    directTotal: 0,
-    total: 0,
-  }));
+  // Month buckets from the range's first month through the month holding its
+  // last day (end is exclusive).
+  const firstYear = start.getUTCFullYear();
+  const firstMonth = start.getUTCMonth();
+  const lastDay = new Date(Math.max(start.getTime(), end.getTime() - 1));
+  const bucketCount = Math.max(1, (lastDay.getUTCFullYear() - firstYear) * 12 + lastDay.getUTCMonth() - firstMonth + 1);
+  const spansYears = lastDay.getUTCFullYear() !== firstYear;
+  const bucketOf = (d: Date) => (d.getUTCFullYear() - firstYear) * 12 + d.getUTCMonth() - firstMonth;
+
+  const rows: MonthlyGridRow[] = Array.from({ length: bucketCount }, (_, i) => {
+    const absMonth = firstMonth + i;
+    const y = firstYear + Math.floor(absMonth / 12);
+    const label = MONTH_LABELS[absMonth % 12];
+    return {
+      monthIndex: i,
+      monthLabel: spansYears ? `${label} ${y}` : label,
+      hours: 0,
+      miles: 0,
+      byCategory: Object.fromEntries(categories.map((c) => [c.id, 0])),
+      fixedTotal: 0,
+      directTotal: 0,
+      total: 0,
+    };
+  });
 
   const categoryTypeById = new Map(categories.map((c) => [c.id, c.type]));
 
   for (const entry of entries) {
-    const m = entry.date.getUTCMonth();
+    const row = rows[bucketOf(entry.date)];
+    if (!row) continue;
     const amount = toNumber(entry.amount);
-    rows[m].byCategory[entry.categoryId] = (rows[m].byCategory[entry.categoryId] ?? 0) + amount;
-    if (categoryTypeById.get(entry.categoryId) === "FIXED") rows[m].fixedTotal += amount;
-    else rows[m].directTotal += amount;
-    rows[m].total += amount;
+    row.byCategory[entry.categoryId] = (row.byCategory[entry.categoryId] ?? 0) + amount;
+    if (categoryTypeById.get(entry.categoryId) === "FIXED") row.fixedTotal += amount;
+    else row.directTotal += amount;
+    row.total += amount;
   }
 
   for (const leg of legs) {
-    const m = leg.date.getUTCMonth();
-    rows[m].hours += toNumber(leg.hours);
-    rows[m].miles += leg.miles;
+    const row = rows[bucketOf(leg.date)];
+    if (!row) continue;
+    row.hours += toNumber(leg.hours);
+    row.miles += leg.miles;
   }
 
   const yearTotal: MonthlyGridRow = {
@@ -251,13 +282,17 @@ export async function getMonthlySummaryGrid(
   };
 }
 
-export async function getAvailableCostYears(): Promise<number[]> {
-  const [entryYears, tripYears] = await Promise.all([
-    prisma.$queryRaw<{ year: number }[]>`SELECT DISTINCT EXTRACT(YEAR FROM date)::int AS year FROM "CostEntry"`,
-    prisma.$queryRaw<{ year: number }[]>`SELECT DISTINCT EXTRACT(YEAR FROM date)::int AS year FROM "Trip"`,
+/** Earliest and latest dates with cost entries or flown legs, or null if there is no data. */
+export async function getActivityDateBounds(): Promise<{ min: Date; max: Date } | null> {
+  const [entries, legs] = await Promise.all([
+    prisma.costEntry.aggregate({ where: { archived: false }, _min: { date: true }, _max: { date: true } }),
+    prisma.tripLeg.aggregate({ where: { trip: { archived: false } }, _min: { date: true }, _max: { date: true } }),
   ]);
-  const years = new Set<number>([new Date().getUTCFullYear()]);
-  for (const r of entryYears) years.add(r.year);
-  for (const r of tripYears) years.add(r.year);
-  return Array.from(years).sort((a, b) => b - a);
+  const mins = [entries._min.date, legs._min.date].filter((d): d is Date => d !== null);
+  const maxs = [entries._max.date, legs._max.date].filter((d): d is Date => d !== null);
+  if (mins.length === 0 || maxs.length === 0) return null;
+  return {
+    min: new Date(Math.min(...mins.map((d) => d.getTime()))),
+    max: new Date(Math.max(...maxs.map((d) => d.getTime()))),
+  };
 }

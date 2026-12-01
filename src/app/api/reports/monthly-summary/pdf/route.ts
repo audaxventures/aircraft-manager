@@ -1,26 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { renderToBuffer } from "@react-pdf/renderer";
 
-import { getMonthlySummaryGrid } from "@/lib/costs";
-import { getPrimaryAircraft } from "@/lib/aircraft";
+import { loadMonthlySummaryReport, monthlySummaryFilename } from "@/lib/report-data";
 import { MonthlySummaryReport } from "@/lib/pdf/monthly-summary-report";
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const year = parseInt(searchParams.get("year") ?? String(new Date().getFullYear()), 10);
-  const currency = searchParams.get("currency") === "USD" ? "USD" : "CAD";
-  const vendorId = searchParams.get("vendor") || undefined;
-
-  const [grid, aircraft] = await Promise.all([
-    getMonthlySummaryGrid(year, { currency, vendorId }),
-    getPrimaryAircraft(),
-  ]);
+  const data = await loadMonthlySummaryReport(new URL(request.url).searchParams);
 
   const buffer = await renderToBuffer(
     MonthlySummaryReport({
-      aircraftTailNumber: aircraft?.tailNumber ?? "—",
-      year,
-      grid,
+      aircraftTailNumber: data.aircraftTailNumber,
+      rangeLabel: data.range.label,
+      vendorName: data.vendorName,
+      grids: data.grids,
       generatedAt: new Date(),
     })
   );
@@ -28,7 +20,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="monthly-cost-summary-${year}-${currency}.pdf"`,
+      "Content-Disposition": `attachment; filename="${monthlySummaryFilename(data, "pdf")}"`,
     },
   });
 }

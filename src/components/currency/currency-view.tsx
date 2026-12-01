@@ -10,7 +10,7 @@ import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SlideOver } from "@/components/shared/slide-over";
 import { formatDate } from "@/lib/format";
-import { toCsv, downloadCsv } from "@/lib/csv";
+import { downloadXlsx } from "@/lib/xlsx";
 import { useHiddenPilots } from "@/hooks/use-hidden-pilots";
 import { daysUntil, type PilotCurrency } from "@/lib/currency-shared";
 
@@ -31,8 +31,8 @@ function CurrencyView({ currencies: allCurrencies }: CurrencyViewProps) {
   const { hidden } = useHiddenPilots();
   const currencies = allCurrencies.filter((c) => !hidden.has(c.pilotId));
 
-  function exportCsv() {
-    const csv = toCsv(currencies, [
+  function exportXlsx() {
+    void downloadXlsx(`pilot-currency-${new Date().toISOString().slice(0, 10)}.xlsx`, "Pilot currency", currencies, [
       { header: "Pilot", accessor: (c) => c.pilotName },
       { header: "Day status", accessor: (c) => (c.day.current ? "Current" : "Not current") },
       { header: "Day lapses/lapsed", accessor: (c) => (c.day.lapseDate ? formatDate(c.day.lapseDate) : "—") },
@@ -64,7 +64,6 @@ function CurrencyView({ currencies: allCurrencies }: CurrencyViewProps) {
         accessor: (c) => c.instrumentApproaches.qualifyingTrips.map((t) => formatDate(t.date)).join("; "),
       },
     ]);
-    downloadCsv(`pilot-currency-${new Date().toISOString().slice(0, 10)}.csv`, csv);
   }
 
   const columns: ColumnDef<PilotCurrency>[] = [
@@ -99,8 +98,8 @@ function CurrencyView({ currencies: allCurrencies }: CurrencyViewProps) {
   return (
     <div>
       <div className="mb-3 flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={exportCsv} disabled={currencies.length === 0}>
-          <Download /> Export CSV
+        <Button variant="outline" size="sm" onClick={exportXlsx} disabled={currencies.length === 0}>
+          <Download /> Export XLSX
         </Button>
       </div>
 

@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { TRIP_EXPORT_COLUMNS, DEFAULT_TRIP_EXPORT_COLUMNS } from "@/lib/trip-export-columns";
 import { getTripColumnValue } from "@/lib/trip-export-format";
-import { toCsv, downloadCsv } from "@/lib/csv";
+import { downloadXlsx } from "@/lib/xlsx";
 import { saveTripExportPreset, deleteTripExportPreset } from "@/lib/actions/trips";
 import type { TripDto, TripExportPresetDto } from "@/lib/trips";
 
@@ -75,12 +75,20 @@ function TripExportPanel({ trips, presets }: TripExportPanelProps) {
 
   const selectedColumns = TRIP_EXPORT_COLUMNS.filter((c) => selected.includes(c.key));
 
-  function exportCsv() {
-    const csv = toCsv(
+  async function exportXlsx() {
+    const numericKeys = new Set(["hours", "cycles", "miles"]);
+    await downloadXlsx(
+      `trips-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      "Trips",
       trips,
-      selectedColumns.map((c) => ({ header: c.label, accessor: (t: TripDto) => getTripColumnValue(t, c.key) }))
+      selectedColumns.map((c) => ({
+        header: c.label,
+        accessor: (t: TripDto) => {
+          const value = getTripColumnValue(t, c.key);
+          return numericKeys.has(c.key) && value !== "" && !Number.isNaN(Number(value)) ? Number(value) : value;
+        },
+      }))
     );
-    downloadCsv(`trips-${new Date().toISOString().slice(0, 10)}.csv`, csv);
     setOpen(false);
   }
 
@@ -100,7 +108,7 @@ function TripExportPanel({ trips, presets }: TripExportPanelProps) {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Export trips</DialogTitle>
-            <DialogDescription>Choose which columns to include, then export as CSV or PDF.</DialogDescription>
+            <DialogDescription>Choose which columns to include, then export as Excel (XLSX) or PDF.</DialogDescription>
           </DialogHeader>
 
           {presets.length > 0 && (
@@ -151,8 +159,8 @@ function TripExportPanel({ trips, presets }: TripExportPanelProps) {
             <Label className="mr-auto text-xs font-normal text-muted-foreground">
               {selected.length} of {TRIP_EXPORT_COLUMNS.length} columns selected
             </Label>
-            <Button variant="outline" onClick={exportCsv} disabled={selected.length === 0}>
-              <Download /> Export CSV
+            <Button variant="outline" onClick={exportXlsx} disabled={selected.length === 0}>
+              <Download /> Export XLSX
             </Button>
             <Button asChild disabled={selected.length === 0}>
               <a href={pdfHref()} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
