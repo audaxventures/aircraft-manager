@@ -5,12 +5,14 @@ import { KpiCard } from "@/components/shared/kpi-card";
 import { CategoryBreakdown } from "@/components/reports/category-breakdown";
 import { MonthlyTrendChart, type MonthlyTrendPoint } from "@/components/reports/monthly-trend-chart";
 import { DashboardStatusLinks } from "@/components/dashboard/status-links";
+import { UpcomingTodos } from "@/components/dashboard/upcoming-todos";
 import { getCostPerMetrics, getMonthlySummaryGrid } from "@/lib/costs";
 import { getYtdRange } from "@/lib/date-ranges";
 import { getPrimaryAircraft } from "@/lib/aircraft";
 import { getAllPilotsDutyStatus } from "@/lib/duty";
 import { getAllPilotsCurrency, getCurrencyThresholds } from "@/lib/currency";
 import { getTripHoursAndMiles } from "@/lib/trips";
+import { getUpcomingTodos } from "@/lib/todos";
 import { formatCurrency, formatHours, formatNumber } from "@/lib/format";
 
 function shiftYearsUtc(d: Date, deltaYears: number) {
@@ -48,7 +50,10 @@ export default async function DashboardPage() {
     getTripHoursAndMiles(ytdRange),
     getTripHoursAndMiles(priorYearRange),
   ]);
-  const currencies = await getAllPilotsCurrency(currencyThresholds);
+  const [currencies, upcomingTodos] = await Promise.all([
+    getAllPilotsCurrency(currencyThresholds),
+    session?.user?.id ? getUpcomingTodos(session.user.id, 5) : Promise.resolve([]),
+  ]);
 
   const trendData: MonthlyTrendPoint[] = grid.rows.map((r) => ({ month: r.monthLabel, fixed: r.fixedTotal, direct: r.directTotal }));
 
@@ -123,6 +128,8 @@ export default async function DashboardPage() {
       </div>
 
       <DashboardStatusLinks dutyStatuses={dutyStatuses} currencies={currencies} />
+
+      <UpcomingTodos todos={upcomingTodos} serverTodayKey={now.toISOString().slice(0, 10)} />
 
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-lg border bg-card p-4 shadow-sm">

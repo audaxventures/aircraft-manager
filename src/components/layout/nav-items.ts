@@ -7,6 +7,7 @@ import {
   FileBarChart,
   CalendarDays,
   ClipboardList,
+  ListTodo,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -19,6 +20,9 @@ export interface NavItem {
   icon: LucideIcon;
   // Omitted for Settings, which is always Owner-only regardless of allowedPages.
   key?: PageKey;
+  // Shown to every signed-in user without needing to be granted. Used for
+  // personal pages (To Do's) whose data is already private to each user.
+  everyone?: boolean;
 }
 
 export const navItems: NavItem[] = [
@@ -26,6 +30,7 @@ export const navItems: NavItem[] = [
   { label: "Trips", href: "/trips", icon: PlaneTakeoff, key: "trips" },
   { label: "Costs", href: "/costs", icon: Receipt, key: "costs" },
   { label: "Schedule", href: "/schedule", icon: CalendarDays, key: "schedule" },
+  { label: "To Do's", href: "/todos", icon: ListTodo, everyone: true },
   { label: "Duty Days", href: "/duty-days", icon: Timer, key: "duty-days" },
   { label: "Currency", href: "/currency", icon: BadgeCheck, key: "currency" },
   { label: "Reports", href: "/reports", icon: FileBarChart, key: "reports" },

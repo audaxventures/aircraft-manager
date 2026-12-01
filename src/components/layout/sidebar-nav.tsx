@@ -15,7 +15,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const allowedPages = session?.user?.allowedPages ?? [];
 
   const visibleItems = navItems.filter((item) => {
-    if (role === "OWNER") return true;
+    if (role === "OWNER" || item.everyone) return true;
     if (!item.key) return false; // Settings — Owner-only
     return allowedPages.includes(item.key);
   });

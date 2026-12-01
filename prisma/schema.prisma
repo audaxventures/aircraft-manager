@@ -32,6 +32,9 @@ model User {
   archived     Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  todos          Todo[]
+  todoCategories TodoCategory[]
 }
 
 // A single aircraft record today, but modeled as a table (not hardcoded)
@@ -402,4 +405,58 @@ model RegulatorySettings {
   flightHours90DayLimit            Decimal  @default(300) @db.Decimal(6, 2)
   flightHours12MonthLimit          Decimal  @default(1200) @db.Decimal(6, 2)
   updatedAt                        DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// To-dos: a private, per-user task list. Every row is owned by one User and
+// is only ever read or written for that user (see src/lib/todos.ts), so
+// to-dos and their categories are never visible to other team members.
+// ---------------------------------------------------------------------------
+
+enum TodoStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum TodoPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+model TodoCategory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String   @default("#2a78d6")
+  sortOrder Int      @default(0)
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  todos     Todo[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Todo {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  String?
+  category    TodoCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  // Date-only (stored as UTC midnight), same convention as other dates here.
+  dueDate     DateTime?
+  status      TodoStatus    @default(TODO)
+  priority    TodoPriority  @default(NORMAL)
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, dueDate])
 }
