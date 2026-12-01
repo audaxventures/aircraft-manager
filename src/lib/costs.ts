@@ -18,6 +18,8 @@ export interface CostEntryDto {
   categoryId: string;
   categoryName: string;
   categoryType: "FIXED" | "DIRECT";
+  /** True when the entry's category has been archived in Settings. */
+  categoryArchived: boolean;
   vendorId: string | null;
   vendorName: string | null;
   invoiceNumber: string | null;
@@ -34,6 +36,8 @@ export interface CostFilters {
   type?: "FIXED" | "DIRECT";
   vendorId?: string;
   currency?: Currency;
+  /** Leave out entries whose category is archived (used by exports). */
+  excludeArchivedCategories?: boolean;
 }
 
 function buildWhere(filters: CostFilters) {
@@ -48,7 +52,14 @@ function buildWhere(filters: CostFilters) {
         }
       : {}),
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
-    ...(filters.type ? { category: { type: filters.type } } : {}),
+    ...(filters.type || filters.excludeArchivedCategories
+      ? {
+          category: {
+            ...(filters.type ? { type: filters.type } : {}),
+            ...(filters.excludeArchivedCategories ? { archived: false } : {}),
+          },
+        }
+      : {}),
     ...(filters.vendorId ? { vendorId: filters.vendorId } : {}),
     ...(filters.currency ? { currency: filters.currency } : {}),
   };
@@ -67,6 +78,7 @@ export async function getCostEntries(filters: CostFilters = {}): Promise<CostEnt
     categoryId: e.categoryId,
     categoryName: e.category.name,
     categoryType: e.category.type,
+    categoryArchived: e.category.archived,
     vendorId: e.vendorId,
     vendorName: e.vendor?.name ?? null,
     invoiceNumber: e.invoiceNumber,
@@ -196,7 +208,7 @@ export interface DateRange {
  */
 export async function getMonthlySummaryGrid(
   yearOrRange: number | DateRange,
-  options: { currency?: Currency; vendorId?: string } = {}
+  options: { currency?: Currency; vendorId?: string; excludeArchivedCategories?: boolean } = {}
 ): Promise<MonthlyGrid> {
   const currency = options.currency ?? "CAD";
   const { start, end } =
@@ -204,7 +216,10 @@ export async function getMonthlySummaryGrid(
       ? { start: new Date(Date.UTC(yearOrRange, 0, 1)), end: new Date(Date.UTC(yearOrRange + 1, 0, 1)) }
       : yearOrRange;
 
+  // With excludeArchivedCategories, archived categories lose both their
+  // column and their spending, so the grid's totals still add up.
   const categories = await prisma.costCategory.findMany({
+    where: options.excludeArchivedCategories ? { archived: false } : undefined,
     orderBy: [{ type: "asc" }, { sortOrder: "asc" }],
   });
 
@@ -215,6 +230,7 @@ export async function getMonthlySummaryGrid(
         date: { gte: start, lt: end },
         currency,
         ...(options.vendorId ? { vendorId: options.vendorId } : {}),
+        ...(options.excludeArchivedCategories ? { category: { archived: false } } : {}),
       },
       select: { date: true, categoryId: true, amount: true },
     }),

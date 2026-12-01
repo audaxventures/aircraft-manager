@@ -58,7 +58,9 @@ function CostsView({ entries, categories, vendors, exportFilters }: CostsViewPro
   }
 
   function exportXlsx() {
-    void downloadXlsx(`cost-entries-${new Date().toISOString().slice(0, 10)}.xlsx`, "Cost entries", entries, [
+    // Archived categories are left out of exports entirely (entries and their dollars).
+    const exportable = entries.filter((e) => !e.categoryArchived);
+    void downloadXlsx(`cost-entries-${new Date().toISOString().slice(0, 10)}.xlsx`, "Cost entries", exportable, [
       { header: "Date", accessor: (e) => formatDate(e.date) },
       { header: "Category", accessor: (e) => e.categoryName },
       { header: "Type", accessor: (e) => (e.categoryType === "FIXED" ? "Fixed" : "Direct") },
