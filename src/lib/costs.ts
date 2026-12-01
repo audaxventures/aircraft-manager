@@ -102,9 +102,12 @@ export async function getCostSummary(range?: { start: Date; end: Date }, vendorI
   const byCategory = categories.map((c) => {
     const total = zeroAmounts();
     for (const e of c.entries) total[e.currency] += toNumber(e.amount);
-    return { categoryId: c.id, name: c.name, type: c.type, total };
+    return { categoryId: c.id, name: c.name, type: c.type, archived: c.archived, total };
   });
 
+  // Totals include every category, archived or not, so archiving a category
+  // never changes the money reported; archived categories are only dropped
+  // from the per-category breakdown below.
   const fixedTotal = zeroAmounts();
   const directTotal = zeroAmounts();
   for (const c of byCategory) {
@@ -114,7 +117,14 @@ export async function getCostSummary(range?: { start: Date; end: Date }, vendorI
   }
   const total: CurrencyAmounts = { CAD: fixedTotal.CAD + directTotal.CAD, USD: fixedTotal.USD + directTotal.USD };
 
-  return { fixedTotal, directTotal, total, byCategory };
+  return {
+    fixedTotal,
+    directTotal,
+    total,
+    byCategory: byCategory
+      .filter((c) => !c.archived)
+      .map((c) => ({ categoryId: c.categoryId, name: c.name, type: c.type, total: c.total })),
+  };
 }
 
 export interface CostPerMetrics {
