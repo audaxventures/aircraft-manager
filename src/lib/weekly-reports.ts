@@ -111,9 +111,14 @@ export async function getWeekOverviewStats(reportDate: Date): Promise<WeekOvervi
   // Whole-year totals entered in Settings for years before trip tracking
   // began -- folded into the lifetime figure (every year on record) and, if
   // one matches the prior fiscal year specifically, into that figure too.
+  // An entry is a calendar year (Jan-Dec), so it only lines up with a fiscal
+  // year when the fiscal year also starts in January. With any other start
+  // month the entry straddles two fiscal years and can't be split, so the
+  // prior-FY figure comes from logged trips alone.
   const historicalHours = historicalTotals.reduce((sum, t) => sum + toNumber(t.hours), 0);
   const historicalCycles = historicalTotals.reduce((sum, t) => sum + t.cycles, 0);
-  const priorFyEntry = historicalTotals.find((t) => t.year === priorFyStart.getUTCFullYear());
+  const priorFyEntry =
+    fiscalYearStartMonth === 1 ? historicalTotals.find((t) => t.year === priorFyStart.getUTCFullYear()) : undefined;
 
   const sincePurchaseHours = allTime.hours + historicalHours;
   const sincePurchaseCycles = allTime.cycles + historicalCycles;

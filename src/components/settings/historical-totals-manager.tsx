@@ -48,7 +48,8 @@ function HistoricalTotalsManager({ totals }: { totals: HistoricalAnnualTotal[] }
           <div className="text-sm font-medium text-foreground">Historical annual totals</div>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Whole-year hours/cycles for years before trip tracking began here -- added to the Weekly Report&apos;s
-            lifetime total and, when the year matches, its prior fiscal year figure.
+            lifetime total and, when the fiscal year runs January to December and the year matches, its prior
+            fiscal year figure.
           </p>
         </div>
       </div>
